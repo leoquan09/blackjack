@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blackjack Arcade Mode</title>
+  <style>
+    body {
+      background-color: #0b1329;
+      color: #00ff66;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+    #console-box {
+      width: 100%;
+      max-width: 600px;
+      height: 85vh;
+      background-color: #020714;
+      border: 2px solid #1a233d;
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    }
+    #stdout {
+      flex: 1;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      margin-bottom: 8px;
+    }
+    #input-row {
+      display: flex;
+      align-items: center;
+      border-top: 1px solid #1a233d;
+      padding-top: 8px;
+    }
+    #indicator {
+      color: #ff0055;
+      font-weight: bold;
+      margin-right: 6px;
+    }
+    #stdin-field {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 16px;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+
+<div id="console-box">
+  <div id="stdout"></div>
+  <div id="input-row">
+    <div id="indicator">&gt;</div>
+    <input type="text" id="stdin-field" maxlength="1" autofocus autocomplete="off">
+  </div>
+</div>
+
+<script>
+  const stdoutEl = document.getElementById('stdout');
+  const stdinField = document.getElementById('stdin-field');
+
+  // Exact replication of your original C++ instruction string_view
+  const getInstructions = () => {
+    return ` ========================================= \n ♠️ BLACKJACK ❤️ \n ========================================= \n [OBJECTIVE] \n You're fighting the ultimate blackjack master \n (Sherlock Holmes)! Beat his hand while \n staying under 21. You got this! \n\n [CONTROLS] \n Type "h" to take another card. \n Type "s" to lock in your score. \n ========================================= `;
+  };
+
+  // Replicating uniform_int_distribution distrib(1, 10)
+  const drawCardValue = () => Math.floor(Math.random() * 10) + 1;
+
+  let currentLoopPhase = 'INIT'; // INIT, TURN_PLAYER, LOOP_PROMPT
+  let scorePlayer = 0;
+  let scoreDealer = 0;
+
+  function printToConsole(msg) {
+    stdoutEl.textContent += msg;
+    stdoutEl.scrollTop = stdoutEl.scrollHeight;
+  }
+
+  function initializeGameCycle() {
+    scorePlayer = drawCardValue() + drawCardValue();
+    scoreDealer = drawCardValue() + drawCardValue();
+    
+    printToConsole(`\n\nYou got dealt ${scorePlayer}. \n`);
+    if (scorePlayer >= 21) {
+      processFinalScores();
+    } else {
+      printToConsole(`Would you like to hit or stay (h/s): `);
+      currentLoopPhase = 'TURN_PLAYER';
+    }
+  }
+
+  function processFinalScores() {
+    printToConsole(`Now it's the Sherlock's turn... `);
+    printToConsole(`Sherlock started with a total of ${scoreDealer}.\n`);
+    
+    while (scoreDealer < 17) {
+      let card = drawCardValue();
+      scoreDealer += card;
+      printToConsole(`Sherlock hits and draws a ${card}. Sherlock total: ${scoreDealer}\n`);
+    }
+
+    if (scoreDealer > 21) {
+      printToConsole(`Sherlock went over!\n`);
+      printToConsole(`You won! (Sherlock busted)\n`);
+    } else if (scorePlayer > scoreDealer) {
+      printToConsole(`Sherlock stays with a final score of ${scoreDealer}.\n\n`);
+      printToConsole(`You won!\n`);
+    } else if (scoreDealer > scorePlayer) {
+      printToConsole(`Sherlock stays with a final score of ${scoreDealer}.\n\n`);
+      printToConsole(`You lost!\n`);
+    } else {
+      printToConsole(`Sherlock stays with a final score of ${scoreDealer}.\n\n`);
+      printToConsole(`You tied!\n`);
+    }
+
+    promptForRestart();
+  }
+
+  function promptForRestart() {
+    printToConsole(`\nPlay again (y/n)? `);
+    currentLoopPhase = 'LOOP_PROMPT';
+  }
+
+  // Intercepting text submissions exactly like standard C++ std::cin hooks
+  stdinField.addEventListener('keydown', function(evt) {
+    if (evt.key === 'Enter') {
+      const activeValue = stdinField.value.trim().toLowerCase();
+      stdinField.value = '';
+
+      if (!activeValue) return;
+      printToConsole(activeValue + '\n'); // Echo to terminal feed
+
+      if (currentLoopPhase === 'TURN_PLAYER') {
+        if (activeValue === 'h') {
+          scorePlayer += drawCardValue();
+          if (scorePlayer <= 21) {
+            printToConsole(`You chose to hit! Your total is now at ${scorePlayer}\n`);
+            if (scorePlayer === 21) {
+              processFinalScores();
+            } else {
+              printToConsole(`Would you like to hit or stay (h/s): `);
+            }
+          } else {
+            printToConsole(`You lose... you went over by ${scorePlayer - 21} (${scorePlayer})\n`);
+            promptForRestart();
+          }
+        } else if (activeValue === 's') {
+          printToConsole(`You stayed (${scorePlayer}). \n \n`);
+          processFinalScores();
+        } else {
+          printToConsole(`Would you like to hit or stay (h/s): `);
+        }
+      } 
+      
+      else if (currentLoopPhase === 'LOOP_PROMPT') {
+        if (activeValue === 'y') {
+          initializeGameCycle();
+        } else {
+          printToConsole(`Thanks for playing! Return to challenge Sherlock another time!\n`);
+          stdinField.disabled = true;
+          document.getElementById('input-row').style.display = 'none';
+        }
+      }
+    }
+  });
+
+  // Entry Point initialization
+  printToConsole("Connecting... Welcome to blackjack online \n\n");
+  printToConsole(getInstructions() + '\n');
+  initializeGameCycle();
+</script>
+
+</body>
+</html>
